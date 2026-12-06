@@ -17,6 +17,7 @@ dependencies = [
     "loguru>=0.7",
     "pandas-ta>=0.3.14b1",
     "ta>=0.11",
+    "tabulate>=0.10.0",
 ]
 
 [tool.uv]
@@ -33,6 +34,13 @@ torchvision = { index = "pytorch-cu128" }
 torchaudio = { index = "pytorch-cu128" }
 
 [dependency-groups]
+ml = [
+    "catboost>=1.2.7",          # boosting-модели (диздок Этап 2.3)
+    "websocket-client>=1.8",    # TradingView fallback-фид (app/eda/03)
+    "matplotlib>=3.8",          # графики бэктеста (app/ml/04)
+    "tabulate>=0.10.0",
+]
+
 eda = [
     "jupyterlab>=4.2",
     "ipykernel>=6.29",
@@ -88,3 +96,12 @@ quote-style = "double"
 indent-style = "space"
 skip-magic-trailing-comma = false
 line-ending = "auto"
+
+[tool.ruff.lint.per-file-ignores]
+# Длинные строки — шаблоны markdown-отчётов (таблицы/абзацы), перенос ломает рендер
+"app/ml/02_train_baseline.py" = ["E501"]
+"app/ml/03_train_mvp.py" = ["E501"]
+"app/ml/04_backtest.py" = ["E501"]
+"app/ml/05_feature_importance.py" = ["E501"]
+# USER_TMPL — шаблон LLM-промпта: перенос строк внутри меняет текст промпта
+"app/ml/08_llm_agent.py" = ["E501"]
