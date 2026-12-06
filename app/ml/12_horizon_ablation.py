@@ -146,8 +146,7 @@ def backtest_by_horizon(preds: dict[str, pd.DataFrame], data: pd.DataFrame) -> p
                 }
             )
             print(
-                f"{TAG} h={h} {name}: cum={res['cum_return_pct']:+.2f}% "
-                f"trades={res['n_trades']}",
+                f"{TAG} h={h} {name}: cum={res['cum_return_pct']:+.2f}% trades={res['n_trades']}",
                 flush=True,
             )
     bt.H_BT = 5
