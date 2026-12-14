@@ -136,16 +136,20 @@ def simulate(preds: pd.DataFrame, data: pd.DataFrame) -> dict:
                 entry_px = close_dict.get((d, r["ticker"]))
                 if entry_px is None or np.isnan(entry_px) or entry_px <= 0:
                     continue
+                # ─── FIX HW3 #2: списываем из cash ПОЛНУЮ стоимость сделки ───
+                # (cost + commission), симметрично с выходом (net = gross × (1 − COMMISSION)).
+                # Прежде cash -= gross_cap списывал только стоимость акций без комиссии —
+                # деньги «удваивались» (есть и shares, и несписанный cash), PnL/Sharpe завышались.
                 gross_cap = slot_capital / (1 + COMMISSION)
                 shares = gross_cap / entry_px
-                cash -= gross_cap
+                cash -= slot_capital  # полная стоимость позиции + комиссия за вход
                 positions.append(
                     {
                         "ticker": r["ticker"],
                         "entry_idx": i,
                         "entry_px": entry_px,
                         "shares": shares,
-                        "capital": gross_cap,
+                        "capital": slot_capital,  # реальный объём задействованного капитала (cost + commission)
                         "expected": float(r["pred"]),
                     }
                 )

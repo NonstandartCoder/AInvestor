@@ -345,10 +345,24 @@ def build_features(
             "key_rate",
             "key_rate_chg_20d",
         ]
-        mac = mac[["date"] + mac_feats]
-        out = out.merge(mac, on="date", how="left")
+        # ─── FIX HW3 #1: разделить заполнение макро- и тикер-фичей ───
+        # Макропризнаки (imoex_ret_*, brent_ret_*, usdrub_ret_*, key_rate*) —
+        # одинаковы для всех тикеров в день t; заполняем по дате ДО merge,
+        # чтобы избежать межтикерного переноса значения через ffill по строкам.
+        mac = mac.sort_values("date", kind="mergesort").reset_index(drop=True)
+        mac[mac_feats] = mac[mac_feats].ffill()
 
-        # momentum 5d тикера + relative strength vs IMOEX (mitigation из Этап 2.5)
+        # merge_asof (direction="backward") присоединяет макропризнаки по
+        # последней доступной дате ≤ date строки — корректно для торговых дней,
+        # отсутствующих в макро-календаре (causal, без lookahead).
+        out_sorted = out.sort_values("date", kind="mergesort")
+        out_sorted = pd.merge_asof(
+            out_sorted, mac, on="date", direction="backward", allow_exact_matches=True
+        )
+        # Возвращаем исходный порядок (важно для walk-forward сплитов по индексу).
+        out = out_sorted.sort_values(["ticker", "date"], kind="mergesort").reset_index(drop=True)
+
+        # momentum 5d тикера + relative strength vs IMOEX (mitigation из Этапа 2.5)
         out["momentum_5d"] = g["ret_pct"].transform(lambda s: s.rolling(5, min_periods=5).sum())
         imoex_map = mac.set_index("date")["imoex_ret_5d"]
         out["rel_strength_5d"] = out["momentum_5d"] - out["date"].map(imoex_map)
@@ -372,8 +386,16 @@ def build_features(
             "momentum_20d",
             "ma50_dist_pct",
         ]
-        # макро-ряды с чужими календарями: добиваем торговые дни ffill (causal)
-        out[mvp_extra] = out[mvp_extra].ffill()
+        # Тикер-специфичные признаки заполняем строго в пределах ряда тикера —
+        # никакого переноса последнего значения тикера A в начало ряда тикера B.
+        ticker_feats = [
+            "momentum_5d",
+            "rel_strength_5d",
+            "sector_mom_5d",
+            "momentum_20d",
+            "ma50_dist_pct",
+        ]
+        out[ticker_feats] = out.groupby("ticker", sort=False)[ticker_feats].ffill()
 
     out = out.dropna(subset=["ret"])
     return out, baseline_features, mvp_extra
