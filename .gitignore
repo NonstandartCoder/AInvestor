@@ -1,4 +1,6 @@
 .idea
 .venv
 .env
-app/data
+__pycache__/
+*.pyc
+app/data/

@@ -1,0 +1,1 @@
+"""Пакет inference-сервиса AInvestor."""

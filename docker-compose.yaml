@@ -23,5 +23,35 @@ services:
       - ./app:/srv/project/app
       - ainvestor_uv_cache:/home/project/.cache/uv
 
+  # Локальная Ollama для LLM-варианта C (08_llm_agent.py --ollama, run_qwen_local.sh).
+  # AInvestor работает в network_mode: host, поэтому сервис доступен из него как
+  # http://localhost:11434 — переменная OLLAMA_URL не требуется.
+  # Если Ollama уже стоит на хосте нативно — не запускайте этот сервис (порт занят):
+  #   docker compose up -d AInvestor
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    # GPU (NVIDIA): нужен nvidia-container-toolkit (Linux) или Docker Desktop
+    # с WSL2-GPU (Windows) + драйвер NVIDIA. Без GPU-рантайма удалите блок deploy —
+    # контейнер запустится на CPU (скоринг 2616 тикер-дней займёт часы).
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
 volumes:
   ainvestor_uv_cache:
+  ollama_models:

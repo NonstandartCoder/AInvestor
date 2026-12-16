@@ -22,7 +22,7 @@ USER project
 WORKDIR /srv/project
 
 COPY --chown=project:project pyproject.toml uv.lock ./
-RUN uv sync --locked --compile-bytecode --group eda --group dev
+RUN uv sync --locked --compile-bytecode --group ml --group dev
 
 COPY --chown=project:project app ./app
 
