@@ -39,6 +39,8 @@ ml = [
     "websocket-client>=1.8",    # TradingView fallback-фид (app/eda/03)
     "matplotlib>=3.8",          # графики бэктеста (app/ml/04)
     "tabulate>=0.10.0",
+    "fastapi==0.168.1",
+    "uvicorn==0.54.0"
 ]
 
 eda = [
