@@ -67,9 +67,55 @@ uv run python app/eda/01_fetch_moex_ohlcv.py
 uv run python app/eda/02_eda_analysis.py
 ~~~
 
+### Inference API (рабочий real-CatBoost инференс)
+
+FastAPI-сервис `app/inference/main.py` с двумя прогнозными эндпоинтами:
+
+| Эндпоинт | Что возвращает |
+| --- | --- |
+| `POST /predict` | Прогноз boosting-моделью: real CatBoost, holdout-модели `baseline_reg_foldholdout_h{1,2,3,5}.cbm` (фичи из `ml_dataset.parquet`, масштабирование holdout-train scaler'ом) |
+| `POST /predict_corrected` | То же + LLM-коррекция Qwen: `LLM_PROVIDER=cache` берёт готовую коррекцию из `llm_scores.csv` (мгновенно, без GPU); `=ollama` — live-Qwen через Ollama для пар вне кэша |
+| `GET /health` | Healthcheck: статус, кол-во загруженных моделей, готовность LLM |
+| `GET /portfolio` | Последние прогнозы по подписанным тикерам |
+| `GET /docs` | Swagger UI |
+
+Запуск локально (stub-LLM не нужен — кэш `llm_scores.csv` уже в репо):
+~~~bash
+cp .env_example .env   # при необходимости поправьте AUTH_TOKEN
+uv run uvicorn app.inference.main:app --host 0.0.0.0 --port 8000 --reload
+~~~
+
+Проверка:
+~~~bash
+# health (без авторизации)
+curl -s localhost:8000/health
+
+# baseline-прогноз SBER на 5 дней от 2025-11-13 (real CatBoost)
+curl -s -X POST localhost:8000/predict \
+  -H "Authorization: Bearer dev-token-change-me" \
+  -H "Content-Type: application/json" \
+  -d '{"ticker":"SBER","as_of_date":"2025-11-13","horizon":5,"use_mvp":false}'
+
+# прогноз + LLM-коррекция из кэша (пара 2025-11-06 скорена в HW4)
+curl -s -X POST localhost:8000/predict_corrected \
+  -H "Authorization: Bearer dev-token-change-me" \
+  -H "Content-Type: application/json" \
+  -d '{"ticker":"SBER","as_of_date":"2025-11-06","horizon":1,"use_mvp":true}'
+~~~
+
+Поддерживаемые тикеры (15): `SBER GAZP LKOH GMKN YDEX ROSN TATN MGNT MTSS NVTK PLZL CHMF NLMK AFKS VTBR`.
+Даты — из покрытия `ml_dataset.parquet` (`2023-01-04 .. 2025-11-13`); горизонт `{1, 2, 3, 5}` торговых дней.
+
+Для live-Qwen через Ollama (пары вне кэша `llm_scores.csv`, нужен GPU):
+~~~bash
+docker compose up -d ollama        # Ollama на :11434 с GPU-рантаймом
+OLLAMA_HOST=http://localhost:11434 LLM_PROVIDER=ollama \
+  uv run uvicorn app.inference.main:app --host 0.0.0.0 --port 8000
+~~~
+
 ### Переменные окружения
 
-Перед запуском создайте `.env` в корне репозитория (см. `.env.example`):
+Перед запуском создайте `.env` в корне репозитория (см. `.env_example`):
 
 ~~~dotenv
 # MOEX ISS API не требует ключа, но при наличии повышает rate-limit
@@ -77,6 +123,15 @@ MOEX_ISS_TOKEN=
 
 # Таймзона для дат в данных
 TZ=Europe/Moscow
+
+# ─── Inference API ───
+AUTH_TOKEN=dev-token-change-me            # Bearer-токен для /predict, /predict_corrected
+MODEL_DIR=app/data/models                 # holdout .cbm-модели
+DATA_DIR=app/data                         # ml_dataset.parquet + processed/llm_scores.csv
+LLM_PROVIDER=cache                        # cache | ollama | stub
+LLM_MODEL=qwen2.5-7b-instruct-q4
+OLLAMA_HOST=http://localhost:11434        # только для LLM_PROVIDER=ollama
+LOG_LEVEL=INFO
 ~~~
 
 ## Структура репозитория

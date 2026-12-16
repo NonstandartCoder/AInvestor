@@ -55,7 +55,7 @@ def predict_month(
     train_p = C.preprocess_fold(train, [], num_cols)[0]
     y_tr, _ = C.winsorize_target(train_p["return_pct_5d"])
 
-    reg = CatBoostRegressor(**dict(T.REG_PARAMS))
+    reg = CatBoostRegressor(**T._with_device(T.REG_PARAMS))
     reg.fit(T._make_pool(train_p, feature_cols, y_tr.to_numpy()))
     reg.save_model(C.MODELS / f"bt_{tag}_{month_start.strftime('%Y%m')}.cbm")
 

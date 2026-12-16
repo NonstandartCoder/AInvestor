@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 import time
 from pathlib import Path
@@ -10,6 +11,23 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common as C  # noqa: E402
 from catboost import CatBoostClassifier, CatBoostRegressor, Pool  # noqa: E402
+
+# GPU-включение обучения (опц.): CATBOOST_TASK_TYPE=GPU + CATBOOST_DEVICES=0.
+# По умолчанию None → CatBoost учится на CPU (как в HW3). На GPU нужен catboost с
+# GPU-поддержкой (pip-пакет catboost>=1.2.7 её включает) + CUDA-драйвер на хосте.
+_TASK_TYPE = os.getenv("CATBOOST_TASK_TYPE") or None  # "GPU" | "CPU" | None
+_DEVICES = os.getenv("CATBOOST_DEVICES") or None  # "0", "0,1", ... (GPU) или "/cpu:0" (CPU)
+
+
+def _with_device(params: dict) -> dict:
+    """Добавить task_type/devices, если заданы env-флагами (иначе оставить CPU-дефолт)."""
+    p = dict(params)
+    if _TASK_TYPE:
+        p["task_type"] = _TASK_TYPE
+    if _DEVICES:
+        p["devices"] = _DEVICES
+    return p
+
 
 # Гиперпараметры зафиксированы диздоком (Этап 2.3, Бейзлайн 1):
 REG_PARAMS = dict(
@@ -66,8 +84,8 @@ def run_experiment(
 
     Возвращает (predictions, metrics_rows)."""
     num_cols = [c for c in feature_cols if c not in C.CAT_FEATURES]
-    reg_params = dict(REG_PARAMS)
-    clf_params = dict(CLF_PARAMS)
+    reg_params = _with_device(REG_PARAMS)
+    clf_params = _with_device(CLF_PARAMS)
     if quick:
         reg_params["iterations"] = clf_params["iterations"] = 50
 
